@@ -78,28 +78,28 @@ struct GameState {
     bool is_game_over;
 };
 struct GameState init_game();
-void render_ui(struct GameState *gameState);
+void render_ui(struct GameState gameState);
 struct Entity create_player(Vector2 position);
-void render_game(struct GameState *gameState);
+void render_game(struct GameState gameState);
 struct GameState update_collisions(struct GameState gameState);
 
 struct GameState add_player(struct GameState gameState);
 struct Entity create_player(Vector2 position);
-struct Entity update_player(struct GameState *gameState);
-void render_player(struct GameState *gameState);
+struct Entity update_player(struct GameState gameState);
+void render_player(struct GameState gameState);
 
-void render_bullets(struct GameState *gameState);
+void render_bullets(struct GameState gameState);
 struct Entity create_bullet(Vector2 position);
-struct Bullets update_bullets(struct GameState *gameState);
+struct Bullets update_bullets(struct GameState gameState);
 
 
-void render_enemies(struct GameState *gameState);
-struct Enemies update_enemies(struct GameState *gameState);
+void render_enemies(struct GameState gameState);
+struct Enemies update_enemies(struct GameState gameState);
 
-struct Events update_events(struct GameState *gameState);
+struct Events update_events(struct GameState gameState);
 
 struct GameState update_game(struct GameState gameState);
-void cleanup_game(struct GameState *gameState);
+void cleanup_game(struct GameState gameState);
 int update_tick(int currentTick);
 int update_enitity_y(int x, float speed);
 int update_enitity_x(int x, float speed);

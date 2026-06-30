@@ -13,8 +13,7 @@ int decrement(int x) {
 }
 
 struct GameState init_game() {
-    struct GameState game_state;
-    memset(&game_state, 0, sizeof(struct GameState));
+    struct GameState game_state = { 0 };
     game_state.enemy.len = 0;
     game_state.bullet.len = 0;
     game_state.tick = 0;
@@ -30,23 +29,23 @@ struct GameState add_player(struct GameState game_state) {
     return n_game_state;
 }
 
-void render_ui(struct GameState *game_state) {
+void render_ui(struct GameState game_state) {
     // Put this on the button left corner
-    DrawText(TextFormat("Score: %d", game_state->score), 10, GetScreenHeight() - 20, 20, DARKGRAY);
-    DrawText(TextFormat("Level: %d", game_state->level), 10, GetScreenHeight() - 40, 20, DARKGRAY);
-    DrawText(TextFormat("Health: %d", game_state->player.health), 10, GetScreenHeight() - 60, 20, DARKGRAY);
+    DrawText(TextFormat("Score: %d", game_state.score), 10, GetScreenHeight() - 20, 20, DARKGRAY);
+    DrawText(TextFormat("Level: %d", game_state.level), 10, GetScreenHeight() - 40, 20, DARKGRAY);
+    DrawText(TextFormat("Health: %d", game_state.player.health), 10, GetScreenHeight() - 60, 20, DARKGRAY);
     // if debug mode, show tick count
 #if defined(DEBUG)
-    DrawText(TextFormat("Tick: %d", game_state->tick), 10, GetScreenHeight() - 80, 20, DARKGRAY);
+    DrawText(TextFormat("Tick: %d", game_state.tick), 10, GetScreenHeight() - 80, 20, DARKGRAY);
 #endif
-    if (game_state->is_game_over) {
+    if (game_state.is_game_over) {
         DrawText("Game Over!", GetScreenWidth() / 2 - MeasureText("Game Over!", 40) / 2, GetScreenHeight() / 2 - 20, 40, RED);
-        DrawText(TextFormat("Final Score: %d", game_state->score), GetScreenWidth() / 2 - MeasureText(TextFormat("Final Score: %d", game_state->score), 20) / 2, GetScreenHeight() / 2 + 20, 20, DARKGRAY);
+        DrawText(TextFormat("Final Score: %d", game_state.score), GetScreenWidth() / 2 - MeasureText(TextFormat("Final Score: %d", game_state.score), 20) / 2, GetScreenHeight() / 2 + 20, 20, DARKGRAY);
         DrawText("Press Q to Quit", GetScreenWidth() / 2 - MeasureText("Press Q to Quit", 20) / 2, GetScreenHeight() / 2 + 50, 20, DARKGRAY);
     }
 }
 
-void render_game(struct GameState *game_state) {
+void render_game(struct GameState game_state) {
     BeginDrawing();
     ClearBackground(RAYWHITE);
     render_player(game_state);
@@ -60,12 +59,12 @@ int update_tick(int currentTick) {
     return currentTick + 1;
 }
 
-void render_enemies(struct GameState *game_state) {
-    for (int i = 0; i < game_state->enemy.len ; i++) {
-        struct Entity *enemy = &game_state->enemy.enemies[i];
-        if (!enemy->is_active)
+void render_enemies(struct GameState game_state) {
+    for (int i = 0; i < game_state.enemy.len ; i++) {
+        struct Entity enemy = game_state.enemy.enemies[i];
+        if (!enemy.is_active)
             continue;
-        DrawRectangle(enemy->position.x, enemy->position.y, enemy->width, enemy->height, enemy->color);
+        DrawRectangle(enemy.position.x, enemy.position.y, enemy.width, enemy.height, enemy.color);
     }
 }
 
@@ -82,12 +81,12 @@ struct Entity create_enemy(Vector2 position, float speed) {
     return enemy;
 }
 
-struct Enemies update_enemies(struct GameState *game_state) {
-    struct Enemies enemies = game_state->enemy; 
+struct Enemies update_enemies(struct GameState game_state) {
+    struct Enemies enemies = game_state.enemy; 
 
-    if (game_state->events.spawn_enemy && enemies.len < MAX_ENEMIES) {
-        for (int i = 0; i < game_state->level + (rand() % 5); i++) {
-            enemies.enemies[enemies.len] = create_enemy((Vector2){GetScreenWidth(), GetRandomValue(0, GetScreenHeight() - 50)}, 2.0f + game_state->level * 0.5f);
+    if (game_state.events.spawn_enemy && enemies.len < MAX_ENEMIES) {
+        for (int i = 0; i < game_state.level + (rand() % 5); i++) {
+            enemies.enemies[enemies.len] = create_enemy((Vector2){GetScreenWidth(), GetRandomValue(0, GetScreenHeight() - 50)}, 2.0f + game_state.level * 0.5f);
             enemies.len = increment(enemies.len);
         }
     }
@@ -95,24 +94,20 @@ struct Enemies update_enemies(struct GameState *game_state) {
     for (int i = 0; i < enemies.len; i++) {
         struct Entity enemy = enemies.enemies[i];
         enemy.position.x = update_enitity_x(enemy.position.x, -enemy.speed);
-        if (enemy.position.x < -enemy.width) {
-            // Remove enemy by shifting the array
-            enemy.is_active = false;
-        } else {
-            enemies.enemies[i] = enemy; // Update enemy in array
-        }
+        enemy.is_active = enemy.position.x >= -enemy.width;
+        enemies.enemies[i] = enemy;
     }
 
     return enemies;
 }
 
-struct Events update_events(struct GameState *game_state) {
-    struct Events events;
-    if (game_state->tick % (250 / game_state->level) == 0) {
+struct Events update_events(struct GameState game_state) {
+    struct Events events = { 0 };
+    if (game_state.tick % (250 / game_state.level) == 0) {
         events.spawn_enemy = true;
     }
     
-    if (game_state->score >= game_state->level * 100) {
+    if (game_state.score >= game_state.level * 100) {
         events.increase_level = true;
     }
 
@@ -129,54 +124,55 @@ struct GameState update_collisions(struct GameState game_state) {
     struct GameState n_game_state = game_state;
 
     for (int bi = 0; bi < n_game_state.bullet.len; bi++) {
-        struct Entity *bullet = &n_game_state.bullet.bullets[bi];
-        if (!bullet->is_active)
+        struct Entity n_bullet = n_game_state.bullet.bullets[bi];
+        if (!n_bullet.is_active)
             continue;
 
         for (int ei = 0; ei < n_game_state.enemy.len; ei++) {
-            struct Entity *enemy = &n_game_state.enemy.enemies[ei];
-            if (!enemy->is_active)
+            struct Entity n_enemy = n_game_state.enemy.enemies[ei];
+            if (!n_enemy.is_active)
                 continue;
 
-            Rectangle bullet_rect = {bullet->position.x, bullet->position.y, bullet->width, bullet->height};
-            Rectangle enemy_rect = {enemy->position.x, enemy->position.y, enemy->width, enemy->height};
+            Rectangle bullet_rect = {n_bullet.position.x, n_bullet.position.y, n_bullet.width, n_bullet.height};
+            Rectangle enemy_rect = {n_enemy.position.x, n_enemy.position.y, n_enemy.width, n_enemy.height};
 
             if (CheckCollisionRecs(bullet_rect, enemy_rect)) {
                 // Bullet hits enemy
-                enemy->health -= bullet->bulletData.damage;
-                // Remove bullet by shifting the array
-                bullet->is_active = false;
+                n_enemy.health = n_enemy.health - n_bullet.bulletData.damage;
+                n_bullet.is_active = false;
 
-                if (enemy->health <= 0) {
+                if (n_enemy.health <= 0) {
                     // Enemy is destroyed
                     n_game_state.score += 10;
-                    enemy->is_active = false; // Remove enemy
+                    n_enemy.is_active = false;
                 }
-                break; // Exit the inner loop since the bullet is gone
+
+                n_game_state.enemy.enemies[ei] = n_enemy;
+                break;
             }
-        
         }
+        n_game_state.bullet.bullets[bi] = n_bullet;
     }
 
     for (int ei = 0; ei < n_game_state.enemy.len; ei++) {
-        struct Entity *enemy = &n_game_state.enemy.enemies[ei];
+        struct Entity n_enemy = n_game_state.enemy.enemies[ei];
 
-        if (!enemy->is_active)
+        if (!n_enemy.is_active)
             continue;
 
-        Rectangle enemy_rect = {enemy->position.x, enemy->position.y, enemy->width, enemy->height};
+        Rectangle enemy_rect = {n_enemy.position.x, n_enemy.position.y, n_enemy.width, n_enemy.height};
         Rectangle player_rect = {n_game_state.player.position.x, n_game_state.player.position.y, n_game_state.player.width, n_game_state.player.height};
 
         if (CheckCollisionRecs(enemy_rect, player_rect)) {
             // Enemy hits player
-            n_game_state.player.health -= 10;
-            enemy->is_active = false; // Remove enemy
+            n_game_state.player.health = n_game_state.player.health - 10;
+            n_enemy.is_active = false; // Remove enemy
             if (n_game_state.player.health <= 0) {
                 n_game_state.is_game_over = true;
             }
         }
+        n_game_state.enemy.enemies[ei] = n_enemy;
     }
-
 
     return n_game_state;
 }
@@ -208,11 +204,11 @@ struct Enemies compact_enemies(struct Enemies enemies) {
 struct GameState update_game(struct GameState game_state) {
     struct GameState n_game_state = game_state;
     n_game_state.tick = update_tick(n_game_state.tick);
-    n_game_state.events = update_events(&n_game_state);
-    n_game_state.player = update_player(&n_game_state);
+    n_game_state.events = update_events(n_game_state);
+    n_game_state.player = update_player(n_game_state);
 
-    n_game_state.bullet = update_bullets(&n_game_state);
-    n_game_state.enemy = update_enemies(&n_game_state);
+    n_game_state.bullet = update_bullets(n_game_state);
+    n_game_state.enemy = update_enemies(n_game_state);
 
     n_game_state = update_collisions(n_game_state);
 
@@ -254,10 +250,10 @@ struct Entity create_player(Vector2 position) {
     return player;
 }
 
-void render_player(struct GameState *game_state) {
-    struct Entity *player = &game_state->player;
+void render_player(struct GameState game_state) {
+    struct Entity player = game_state.player;
 
-    DrawRectangle(player->position.x, player->position.y, player->width, player->height, player->color);
+    DrawRectangle(player.position.x, player.position.y, player.width, player.height, player.color);
 }
 
 int update_player_x(int x, float speed, int width) {
@@ -282,15 +278,15 @@ int update_player_y(int y, float speed, int height) {
     return y + speed;
 }
 
-struct Entity update_player(struct GameState *game_state) {
-    struct Entity player = game_state->player;
-    if (game_state->events.up)
+struct Entity update_player(struct GameState game_state) {
+    struct Entity player = game_state.player;
+    if (game_state.events.up)
         player.position.y = update_player_y(player.position.y, -player.speed, player.height);
-    if (game_state->events.down) 
+    if (game_state.events.down) 
         player.position.y = update_player_y(player.position.y, player.speed, player.height);
-    if (game_state->events.left) 
+    if (game_state.events.left) 
         player.position.x = update_player_x(player.position.x, -player.speed, player.width);
-    if (game_state->events.right) 
+    if (game_state.events.right) 
         player.position.x = update_player_x(player.position.x, player.speed, player.width);
     return player;
 }
@@ -310,12 +306,12 @@ struct Entity create_bullet(Vector2 position) {
     return bullet;
 }
 
-void render_bullets(struct GameState *game_state) {
-    for (int i = 0; i < game_state->bullet.len ; i++) {
-        struct Entity *bullet = &game_state->bullet.bullets[i];
-        if (!bullet->is_active)
+void render_bullets(struct GameState game_state) {
+    for (int i = 0; i < game_state.bullet.len ; i++) {
+        struct Entity bullet = game_state.bullet.bullets[i];
+        if (!bullet.is_active)
             continue;
-        DrawRectangle(bullet->position.x, bullet->position.y, bullet->width, bullet->height, bullet->color);
+        DrawRectangle(bullet.position.x, bullet.position.y, bullet.width, bullet.height, bullet.color);
     }
 }
 
@@ -323,10 +319,10 @@ struct Entity update_bullet(struct Entity bullet) {
     return bullet;
 }
 
-struct Bullets update_bullets(struct GameState *game_state) {
-    struct Bullets bullets = game_state->bullet; 
-    if (game_state->events.shoot && bullets.len < MAX_BULLETS && game_state->tick % game_state->player.playerData.fireRate == 0) {
-        Vector2 bullet_position = {game_state->player.position.x + game_state->player.width, game_state->player.position.y + game_state->player.height / 2};
+struct Bullets update_bullets(struct GameState game_state) {
+    struct Bullets bullets = game_state.bullet; 
+    if (game_state.events.shoot && bullets.len < MAX_BULLETS && game_state.tick % game_state.player.playerData.fireRate == 0) {
+        Vector2 bullet_position = {game_state.player.position.x + game_state.player.width, game_state.player.position.y + game_state.player.height / 2};
         bullets.bullets[bullets.len] = create_bullet(bullet_position);
         bullets.len = increment(bullets.len);
     }
@@ -363,14 +359,14 @@ int main(void) {
     LOG("Entering main game loop...");
     while (!WindowShouldClose()) {
         if (game_state.is_game_over) {
-            render_game(&game_state);
+            render_game(game_state);
             if (IsKeyPressed(KEY_Q)) {
                 break;
             }
             continue;
         }
         game_state = update_game(game_state);
-        render_game(&game_state);
+        render_game(game_state);
     }
 
     CloseWindow();
